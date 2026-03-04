@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>CBT Matematika - Portal v7</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        :root { 
+            --primary: #2563eb; 
+            --dark: #1e3a8a;
+            --success: #16a34a; 
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --bg: #f1f5f9; 
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; font-family: 'Segoe UI', Roboto, sans-serif; }
+        body { background: var(--bg); margin: 0; overflow: hidden; height: 100vh; }
+        .hidden { display: none !important; }
+
+        /* Layers */
+        .layer { position: fixed; top: 0; left: 0; width: 100%; height: 100%; display: flex; flex-direction: column; }
+        #login-screen { z-index: 100; background: var(--dark); align-items: center; justify-content: center; padding: 20px; }
+        #app-screen { z-index: 10; background: var(--bg); }
+        #admin-screen { z-index: 80; background: white; overflow-y: auto; padding: 20px; }
+        #result-screen { z-index: 50; background: white; align-items: center; justify-content: center; padding: 20px; text-align: center; }
+
+        /* Login Selection & Box */
+        .login-box { background: white; padding: 30px; border-radius: 20px; width: 100%; max-width: 400px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.3); text-align: center; }
+        .role-btn { width: 100%; padding: 15px; margin: 10px 0; border-radius: 12px; border: 2px solid #e2e8f0; background: white; font-weight: bold; cursor: pointer; display: flex; align-items: center; gap: 15px; transition: 0.2s; }
+        .role-btn:hover { border-color: var(--primary); background: #eff6ff; }
+        
+        input, select { width: 100%; padding: 12px; margin-bottom: 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 1rem; }
+        
+        /* Header */
+        .header { background: var(--dark); color: white; padding: 10px 15px; display: flex; justify-content: space-between; align-items: center; min-height: 65px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .timer { background: rgba(255,255,255,0.2); padding: 5px 12px; border-radius: 6px; font-weight: bold; font-family: monospace; font-size: 1.1rem; }
+
+        /* Content */
+        .main-content { flex: 1; overflow-y: auto; padding: 15px; padding-bottom: 160px; }
+        .q-card { background: white; border-radius: 12px; padding: 25px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); width: 100%; max-width: 650px; margin: 0 auto; }
+        
+        .option { border: 2px solid #e2e8f0; padding: 14px; margin-top: 12px; border-radius: 10px; cursor: pointer; display: flex; align-items: center; transition: 0.2s; }
+        .option.active { border-color: var(--primary); background: #eff6ff; font-weight: 600; color: var(--primary); }
+        
+        .bottom-nav { position: fixed; bottom: 0; left: 0; width: 100%; background: white; padding: 15px; border-top: 2px solid #e2e8f0; z-index: 40; display: flex; flex-direction: column; gap: 10px; }
+        
+        .btn { padding: 12px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 1rem; transition: background 0.3s; color: white; }
+        .btn-blue { background: var(--primary); }
+        .btn-green { background: var(--success); }
+        .btn-red { background: var(--danger); }
+        .btn-orange { background: var(--warning); }
+        
+        .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 25px; }
+        .grid-item { aspect-ratio: 1; border: 1px solid #cbd5e1; display: flex; align-items: center; justify-content: center; border-radius: 6px; font-size: 0.9rem; cursor: pointer; background: white; }
+        .grid-item.filled { background: var(--success); color: white; border: none; }
+        .grid-item.now { border: 2.5px solid var(--primary); color: var(--primary); font-weight: bold; }
+
+        /* Admin Table */
+        .admin-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; flex-wrap: wrap; gap: 10px; }
+        .stat-card { background: #f8fafc; padding: 15px; border-radius: 10px; border: 1px solid #e2e8f0; margin-bottom: 20px; display: inline-block; min-width: 150px; }
+        table { width: 100%; border-collapse: collapse; background: white; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        th, td { padding: 12px 15px; text-align: left; border-bottom: 1px solid #f1f5f9; }
+        th { background: #f8fafc; color: #475569; font-weight: 600; text-transform: uppercase; font-size: 0.75rem; }
+
+        .modal { position: fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); display:flex; align-items:center; justify-content:center; z-index:2000; padding:20px; }
+        .modal-content { background:white; padding:25px; border-radius:15px; width:100%; max-width:340px; text-align:center; }
+    </style>
+</head>
+<body>
+
+    <!-- MODAL -->
+    <div id="modal-box" class="modal hidden">
+        <div class="modal-content">
+            <h3 id="m-title" style="margin-top:0">Konfirmasi</h3>
+            <p id="m-text" style="color: #64748b; line-height: 1.5;"></p>
+            <div style="display:flex; gap:12px; margin-top:25px">
+                <button onclick="hideM()" class="btn" style="flex:1; background:#94a3b8">Batal</button>
+                <button id="m-btn" class="btn btn-blue" style="flex:1">Ya</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- LOGIN SCREEN -->
+    <div id="login-screen" class="layer">
+        <div class="login-box" id="role-selection">
+            <h2 style="margin: 0 0 10px 0; color: var(--dark);">Selamat Datang</h2>
+            <p style="color: #64748b; margin-bottom: 30px;">Pilih akses untuk masuk</p>
+            
+            <button class="role-btn" onclick="setRole('siswa')">
+                <span style="font-size: 1.5rem;">👨‍🎓</span>
+                <div style="text-align: left;">
+                    <div style="font-size: 1.1rem;">Masuk sebagai Siswa</div>
+                    <div style="font-size: 0.75rem; font-weight: normal; color: #64748b;">Mulai mengerjakan ujian</div>
+                </div>
+            </button>
+
+            <button class="role-btn" onclick="setRole('guru')">
+                <span style="font-size: 1.5rem;">👨‍🏫</span>
+                <div style="text-align: left;">
+                    <div style="font-size: 1.1rem;">Akses Guru</div>
+                    <div style="font-size: 0.75rem; font-weight: normal; color: #64748b;">Lihat rekap & manajemen nilai</div>
+                </div>
+            </button>
+        </div>
+
+        <!-- FORM SISWA -->
+        <div class="login-box hidden" id="form-siswa">
+            <h2 style="margin: 0 0 20px 0; color: var(--dark);">Login Siswa</h2>
+            <input type="text" id="s-name" placeholder="Nama Lengkap Siswa">
+            <select id="s-class">
+                <option value="" disabled selected>Pilih Kelas</option>
+                <option value="VII-A">Kelas VII-1</option>
+                <option value="VII-B">Kelas VII-2</option>
+                <option value="VII-C">Kelas VII-3</option>
+            </select>
+            <input type="password" id="s-pass" placeholder="Password Siswa (123456)">
+            <button onclick="loginSiswa()" class="btn btn-blue" style="width: 100%; height: 50px;">MASUK UJIAN</button>
+            <button onclick="backToRole()" class="btn" style="color: var(--primary); background: none; margin-top: 15px; width: 100%;">← Kembali</button>
+        </div>
+
+        <!-- FORM GURU -->
+        <div class="login-box hidden" id="form-guru">
+            <h2 style="margin: 0 0 20px 0; color: var(--dark);">Akses Guru</h2>
+            <input type="text" id="g-name" placeholder="Username Admin">
+            <input type="password" id="g-pass" placeholder="Password Admin">
+            <button onclick="loginGuru()" class="btn btn-blue" style="width: 100%; height: 50px; background: var(--dark);">LOGIN ADMIN</button>
+            <button onclick="backToRole()" class="btn" style="color: var(--primary); background: none; margin-top: 15px; width: 100%;">← Kembali</button>
+        </div>
+    </div>
+
+    <!-- GURU DASHBOARD -->
+    <div id="admin-screen" class="layer hidden">
+        <div class="admin-header">
+            <h1 style="margin:0; color:var(--dark); font-size: 1.5rem;">📊 Rekap Nilai Siswa</h1>
+            <button onclick="window.location.reload()" class="btn btn-red">Log Out</button>
+        </div>
+        
+        <div style="display: flex; gap: 15px; margin-bottom: 20px; flex-wrap: wrap;">
+            <div class="stat-card">
+                <div style="font-size: 0.8rem; color: #64748b;">Total Siswa Selesai</div>
+                <div id="stat-total" style="font-size: 2rem; font-weight: bold; color: var(--primary);">0</div>
+            </div>
+            <div style="flex: 1; display: flex; gap: 10px; align-items: flex-end; justify-content: flex-end;">
+                <button onclick="rekapExcel()" class="btn btn-orange">📥 Download Excel</button>
+                <button onclick="confirmReset()" class="btn btn-red">🗑️ Hapus Semua Data</button>
+            </div>
+        </div>
+
+        <div style="overflow-x: auto;">
+            <table>
+                <thead>
+                    <tr><th>No</th><th>Nama Siswa</th><th>Kelas</th><th>Skor</th><th>Waktu Selesai</th></tr>
+                </thead>
+                <tbody id="admin-table-body"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- APP SISWA -->
+    <div id="app-screen" class="layer hidden">
+        <div class="header">
+            <div><b id="user-display-name"></b><br><span id="user-display-class" style="font-size:0.75rem; color:#93c5fd;"></span></div>
+            <div class="timer" id="timer-display">60:00</div>
+            <button onclick="askLogout()" class="btn btn-red" style="padding: 5px 10px; font-size: 0.8rem;">Keluar</button>
+        </div>
+
+        <div class="main-content">
+            <div class="q-card">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 15px; font-size: 0.85rem; font-weight: bold; color: #94a3b8;">
+                    <span id="q-label"></span>
+                    <span id="t-label"></span>
+                </div>
+                <div id="q-text" style="font-size: 1.1rem; line-height: 1.5; color: #1e293b; font-weight: 500;"></div>
+                <div id="opt-container"></div>
+            </div>
+            <div id="nav-grid" class="grid" style="max-width: 600px; margin: 20px auto;"></div>
+        </div>
+
+        <div class="bottom-nav">
+            <div style="display: flex; gap: 10px;">
+                <button onclick="move(-1)" class="btn" style="flex:1; background:#94a3b8;">Kembali</button>
+                <button onclick="move(1)" class="btn btn-blue" style="flex:1;">Lanjut</button>
+            </div>
+            <button onclick="askFinish()" class="btn btn-green">SIMPAN & KIRIM JAWABAN</button>
+        </div>
+    </div>
+
+    <!-- RESULT SISWA -->
+    <div id="result-screen" class="layer hidden">
+        <div style="background: white; padding: 40px; border-radius: 20px; width: 90%; max-width: 380px; text-align: center;">
+            <div style="font-size: 4rem;">✅</div>
+            <h2 style="color: var(--success);">Berhasil!</h2>
+            <p style="color: #64748b;">Jawaban kamu sudah diterima sistem.</p>
+            <div style="background: #f1f5f9; padding: 20px; border-radius: 15px; margin: 20px 0;">
+                <div style="font-size: 0.8rem; color: #64748b;">SKOR KAMU</div>
+                <div id="final-score" style="font-size: 4rem; font-weight: 900; color: var(--primary);">0</div>
+            </div>
+            <button onclick="window.location.reload()" class="btn btn-blue" style="width: 100%;">Tutup</button>
+        </div>
+    </div>
+
+    <script>
+        const QUESTIONS = [
+            { id: 1, type: "PG", q: "Tentukan nilai x dari persamaan 4x - 12 = 8.", opt: ["3", "4", "5", "6"], ans: "5" },
+            { id: 2, type: "PG", q: "Penyelesaian dari 3(x + 2) = 15 adalah...", opt: ["3", "4", "5", "2"], ans: "3" },
+            { id: 3, type: "PG", q: "Jika 1/2 x + 5 = 11, maka nilai x adalah...", opt: ["6", "10", "12", "14"], ans: "12" },
+            { id: 4, type: "PG", q: "Hasil dari 5x - 7 = 2x + 8 adalah x = ...", opt: ["3", "5", "6", "15"], ans: "5" },
+            { id: 5, type: "PG", q: "Nilai m yang memenuhi 2m/3 = 4 adalah...", opt: ["2", "4", "6", "8"], ans: "6" },
+            { id: 6, type: "PG", q: "Dua kali suatu bilangan ditambah 10 adalah 30. Bilangan tersebut adalah...", opt: ["5", "10", "15", "20"], ans: "10" },
+            { id: 7, type: "PG", q: "Himpunan penyelesaian dari 7x - 2 = 5x + 6 adalah...", opt: ["{2}", "{4}", "{6}", "{8}"], ans: "{4}" },
+            { id: 8, type: "PG", q: "Jika x + 4 = -2, maka x + 10 adalah...", opt: ["4", "5", "6", "16"], ans: "4" },
+            { id: 9, type: "PG", q: "Penyelesaian dari 0,4x - 1 = 1 adalah...", opt: ["0,5", "5", "50", "1"], ans: "5" },
+            { id: 10, type: "PG", q: "Tentukan x jika 3(x-1) = x+7.", opt: ["2", "3", "4", "5"], ans: "5" },
+            { id: 11, type: "GK", q: "Manakah persamaan yang bernilai benar untuk x = 3?", opt: ["2x+1=7", "x+5=8", "3x=9", "4x-1=11"], ans: ["2x+1=7", "x+5=8", "3x=9", "4x-1=11"] },
+            { id: 12, type: "PG", q: "Budi membeli x kg gula seharga Rp12.000/kg. Ia membayar Rp100.000 dan mendapat kembalian Rp16.000. Berapa kg gula yang dibeli?", opt: ["5", "6", "7", "8"], ans: "7" },
+            { id: 13, type: "GK", q: "Pilihlah yang termasuk Persamaan Linear Satu Variabel (PLSV):", opt: ["x + 2 = 5", "2x + y = 6", "a - 4 = 10", "x^2 = 4"], ans: ["x + 2 = 5", "a - 4 = 10"] },
+            { id: 14, type: "PG", q: "Keliling persegi panjang 48 cm. Panjang (2x+2) cm dan lebar 10 cm. Nilai x adalah...", opt: ["6", "7", "8", "10"], ans: "6" },
+            { id: 15, type: "GK", q: "Pernyataan yang tepat untuk persamaan 3x - 5 = 7 adalah...", opt: ["x = 4", "x adalah bilangan genap", "x adalah bilangan prima", "x < 0"], ans: ["x = 4", "x adalah bilangan genap"] },
+            { id: 16, type: "PG", q: "Jumlah tiga bilangan berurutan adalah 45. Bilangan terbesarnya adalah...", opt: ["14", "15", "16", "17"], ans: "16" },
+            { id: 17, type: "PG", q: "Umur Ibu 4 kali umur Rina. Selisih umur mereka 27 tahun. Umur Rina adalah...", opt: ["7", "9", "11", "12"], ans: "9" },
+            { id: 18, type: "GK", q: "Manakah di bawah ini yang menghasilkan x bernilai negatif?", opt: ["x + 5 = 2", "3x = -9", "x - 4 = -1", "2x = 4"], ans: ["x + 5 = 2", "3x = -9"] },
+            { id: 19, type: "PG", q: "Penyelesaian dari (x+2)/3 = (x-1)/2 adalah x = ...", opt: ["5", "6", "7", "8"], ans: "7" },
+            { id: 20, type: "GK", q: "Jika 5x = 25, manakah faktor dari nilai x tersebut?", opt: ["1", "5", "10", "25"], ans: ["1", "5"] }
+        ];
+
+        let state = { name: "", class: "", cur: 0, ans: {}, time: 60 * 60, timer: null };
+        const LS_KEY = 'CBT_FINAL_STORAGE_V7';
+
+        // Role Switching
+        function setRole(role) {
+            document.getElementById('role-selection').classList.add('hidden');
+            if(role === 'siswa') document.getElementById('form-siswa').classList.remove('hidden');
+            else document.getElementById('form-guru').classList.remove('hidden');
+        }
+
+        function backToRole() {
+            document.getElementById('form-siswa').classList.add('hidden');
+            document.getElementById('form-guru').classList.add('hidden');
+            document.getElementById('role-selection').classList.remove('hidden');
+        }
+
+        // Login Logic
+        function loginSiswa() {
+            const n = document.getElementById('s-name').value.trim();
+            const c = document.getElementById('s-class').value;
+            const p = document.getElementById('s-pass').value.trim();
+
+            if(!n || !c) return alert("Lengkapi Nama dan Kelas!");
+            if(p !== '123456') return alert("Password Siswa Salah!");
+
+            state.name = n;
+            state.class = c;
+            startUjian();
+        }
+
+        function loginGuru() {
+            const n = document.getElementById('g-name').value.trim().toLowerCase();
+            const p = document.getElementById('g-pass').value.trim().toLowerCase();
+
+            if(n === 'admin' && p === 'admin') {
+                showDashboard();
+            } else {
+                alert("Akses Guru Ditolak! Cek Username/Password.");
+            }
+        }
+
+        // Guru Dashboard
+        function showDashboard() {
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('admin-screen').classList.remove('hidden');
+            renderAdminTable();
+        }
+
+        function renderAdminTable() {
+            const db = JSON.parse(localStorage.getItem(LS_KEY) || '[]');
+            document.getElementById('stat-total').innerText = db.length;
+            const tbody = document.getElementById('admin-table-body');
+            
+            if(db.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:30px; color:#888;">Belum ada data pengerjaan.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = db.map((s, i) => `
+                <tr>
+                    <td>${i+1}</td>
+                    <td><b>${s.Nama}</b></td>
+                    <td>${s.Kelas}</td>
+                    <td><span style="color:var(--primary); font-weight:bold">${s.Nilai}</span></td>
+                    <td style="font-size:0.8rem; color:#64748b">${s.Waktu}</td>
+                </tr>
+            `).join('');
+        }
+
+        function rekapExcel() {
+            const db = JSON.parse(localStorage.getItem(LS_KEY) || '[]');
+            if(db.length === 0) return alert("Tidak ada data.");
+            const ws = XLSX.utils.json_to_sheet(db);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Hasil_Ujian");
+            XLSX.writeFile(wb, `REKAP_PLSV_MTK.xlsx`);
+        }
+
+        function confirmReset() {
+            showM("Hapus Data", "Aksi ini akan menghapus seluruh rekaman nilai siswa secara permanen.", () => {
+                localStorage.removeItem(LS_KEY);
+                renderAdminTable();
+            });
+        }
+
+        // Siswa Session
+        function startUjian() {
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('app-screen').classList.remove('hidden');
+            document.getElementById('user-display-name').innerText = state.name;
+            document.getElementById('user-display-class').innerText = state.class;
+            
+            buildGrid();
+            render();
+            state.timer = setInterval(() => {
+                state.time--;
+                const m = Math.floor(state.time / 60);
+                const s = state.time % 60;
+                document.getElementById('timer-display').innerText = `${m}:${s < 10 ? '0'+s : s}`;
+                if(state.time <= 0) submit();
+            }, 1000);
+        }
+
+        function buildGrid() {
+            const g = document.getElementById('nav-grid');
+            g.innerHTML = "";
+            QUESTIONS.forEach((_, i) => {
+                const d = document.createElement('div');
+                d.className = "grid-item";
+                d.id = "dot-" + i;
+                d.innerText = i + 1;
+                d.onclick = () => { state.cur = i; render(); };
+                g.appendChild(d);
+            });
+        }
+
+        function render() {
+            const q = QUESTIONS[state.cur];
+            document.getElementById('q-label').innerText = `Soal No. ${state.cur + 1}`;
+            document.getElementById('t-label').innerText = q.type === "PG" ? "Pilgan" : "Ganda Kompleks";
+            document.getElementById('q-text').innerText = q.q;
+
+            const box = document.getElementById('opt-container');
+            box.innerHTML = "";
+            q.opt.forEach(o => {
+                const sel = q.type === "PG" ? state.ans[state.cur] === o : (state.ans[state.cur] || []).includes(o);
+                const d = document.createElement('div');
+                d.className = `option ${sel?'active':''}`;
+                d.onclick = () => pilih(o);
+                d.innerHTML = `<div style="width:12px; height:12px; border-radius:50%; background:${sel?'var(--primary)':'#cbd5e1'}; margin-right:12px"></div> ${o}`;
+                box.appendChild(d);
+            });
+
+            QUESTIONS.forEach((_, i) => {
+                const el = document.getElementById("dot-" + i);
+                el.className = `grid-item ${state.cur === i ? 'now' : ''} ${state.ans[i] ? 'filled' : ''}`;
+            });
+        }
+
+        function pilih(v) {
+            const q = QUESTIONS[state.cur];
+            if(q.type === "PG") state.ans[state.cur] = v;
+            else {
+                if(!state.ans[state.cur]) state.ans[state.cur] = [];
+                const i = state.ans[state.cur].indexOf(v);
+                if(i > -1) state.ans[state.cur].splice(i, 1);
+                else state.ans[state.cur].push(v);
+                if(state.ans[state.cur].length === 0) delete state.ans[state.cur];
+            }
+            render();
+        }
+
+        function move(d) {
+            const n = state.cur + d;
+            if(n >= 0 && n < QUESTIONS.length) { state.cur = n; render(); }
+        }
+
+        function submit() {
+            clearInterval(state.timer);
+            let score = 0;
+            QUESTIONS.forEach((q, i) => {
+                if(q.type === "PG") {
+                    if(state.ans[i] === q.ans) score += 5;
+                } else {
+                    const u = (state.ans[i] || []).sort().join('|');
+                    const c = q.ans.sort().join('|');
+                    if(u === c) score += 5;
+                }
+            });
+
+            const res = { Nama: state.name, Kelas: state.class, Nilai: score, Waktu: new Date().toLocaleString('id-ID') };
+            let db = JSON.parse(localStorage.getItem(LS_KEY) || '[]');
+            db.push(res);
+            localStorage.setItem(LS_KEY, JSON.stringify(db));
+
+            document.getElementById('app-screen').classList.add('hidden');
+            document.getElementById('result-screen').classList.remove('hidden');
+            document.getElementById('final-score').innerText = score;
+        }
+
+        // UI Helpers
+        function showM(t, txt, act) {
+            document.getElementById('m-title').innerText = t;
+            document.getElementById('m-text').innerText = txt;
+            document.getElementById('modal-box').classList.remove('hidden');
+            document.getElementById('m-btn').onclick = () => { hideM(); act(); };
+        }
+        function hideM() { document.getElementById('modal-box').classList.add('hidden'); }
+        function askLogout() { showM("Keluar?", "Progress ujian saat ini tidak akan tersimpan.", () => window.location.reload()); }
+        function askFinish() { showM("Selesai?", "Kirim jawaban sekarang?", submit); }
+    </script>
+</body>
+</html>
